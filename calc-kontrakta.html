@@ -1,0 +1,148 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Расчёт суммы контракта с наценкой</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --line:#262b36; --muted:#8b93a7;
+    --text:#e8ebf2; --accent:#4f8cff; --accent2:#2ecc71; --warn:#f5a623;
+    --field:#1e2430;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.45;
+    padding:24px;
+  }
+  .wrap{max-width:920px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 22px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 16px}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+  .field{position:relative;margin-bottom:16px}
+  .field .unit{position:absolute;right:12px;top:32px;color:var(--muted);font-size:13px;pointer-events:none}
+  input{
+    width:100%;padding:11px 44px 11px 12px;background:var(--field);
+    border:1px solid var(--line);border-radius:9px;color:var(--text);
+    font-size:15px;outline:none;transition:border .15s;
+  }
+  input:focus{border-color:var(--accent)}
+  .out{background:linear-gradient(160deg,#1a2030,#171a21)}
+  .row{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .row:last-of-type{border-bottom:none}
+  .row .k{color:var(--muted)}
+  .row .v{font-variant-numeric:tabular-nums;font-weight:600}
+  .total{margin-top:14px;padding:16px;border-radius:11px;background:#12331f;border:1px solid #1f5c37}
+  .total .k{font-size:13px;color:#9fe6bd}
+  .total .v{font-size:30px;font-weight:800;color:#63f5a0;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;font-size:12px;color:var(--warn);background:#332a12;border:1px solid #4d3d14;padding:3px 9px;border-radius:20px;margin-top:6px}
+  .hint{font-size:12px;color:var(--muted);margin-top:14px}
+</style>
+
+<div class="wrap">
+  <h1>Расчёт суммы контракта с наценкой</h1>
+  <p class="sub">Наценка растёт пропорционально длине сделки: срок поставки + срок оплаты.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Входные данные</h2>
+
+      <div class="field">
+        <label>Себестоимость товара</label>
+        <input id="cost" type="number" min="0" step="any" value="100000">
+        <span class="unit">₽</span>
+      </div>
+
+      <div class="field">
+        <label>Логистика</label>
+        <input id="logi" type="number" min="0" step="any" value="8000">
+        <span class="unit">₽</span>
+      </div>
+
+      <div class="field">
+        <label>Комиссия площадки</label>
+        <input id="fee" type="number" min="0" max="99" step="any" value="5">
+        <span class="unit">%</span>
+      </div>
+
+      <div class="field">
+        <label>Срок поставки</label>
+        <input id="deliv" type="number" min="0" step="any" value="14">
+        <span class="unit">дн.</span>
+      </div>
+
+      <div class="field">
+        <label>Срок оплаты</label>
+        <input id="pay" type="number" min="0" step="any" value="30">
+        <span class="unit">дн.</span>
+      </div>
+
+      <div class="field">
+        <label>Наценка в месяц</label>
+        <input id="markup" type="number" min="0" step="any" value="4">
+        <span class="unit">%/мес</span>
+      </div>
+    </div>
+
+    <div class="card out">
+      <h2>Результат</h2>
+
+      <div class="row"><span class="k">Товар + логистика</span><span class="v" id="rGoods">—</span></div>
+      <div class="row"><span class="k">Комиссия площадки</span><span class="v" id="rFee">—</span></div>
+      <div class="row"><span class="k">Себестоимость (с комиссией)</span><span class="v" id="rBase">—</span></div>
+      <div class="row"><span class="k">Длина сделки</span><span class="v" id="rDays">—</span></div>
+      <div class="row"><span class="k">Множитель наценки</span><span class="v" id="rMul">—</span></div>
+      <div class="row"><span class="k">Сумма наценки</span><span class="v" id="rMarkup">—</span></div>
+
+      <div class="total">
+        <div class="k">Сумма контракта</div>
+        <div class="v" id="rTotal">—</div>
+        <span class="pill" id="rMargin"></span>
+      </div>
+
+      <p class="hint">
+        Комиссия площадки = (товар + логистика) × комиссия&nbsp;% — входит в себестоимость.<br>
+        Наценка = Себестоимость × (наценка&nbsp;%/мес) × месяцев, где месяцев = (поставка + оплата) / 30.<br>
+        Сумма контракта = Себестоимость + Наценка.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const ids = ['cost','logi','fee','deliv','pay','markup'];
+  const rub = n => n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₽';
+
+  function calc(){
+    const cost   = +$('cost').value   || 0;
+    const logi   = +$('logi').value   || 0;
+    const feePct = +$('fee').value     || 0;
+    const deliv  = +$('deliv').value  || 0;
+    const pay    = +$('pay').value    || 0;
+    const mkPct  = +$('markup').value || 0;
+
+    const goods   = cost + logi;                         // товар + логистика
+    const feeSum  = goods * (feePct/100);                // комиссия площадки
+    const base    = goods + feeSum;                      // себестоимость с комиссией
+    const days    = deliv + pay;
+    const months  = days / 30;
+    const markup  = base * (mkPct/100) * months;         // наценка пропорционально длине сделки
+    const total   = base + markup;
+    const profitPct = base > 0 ? markup / base * 100 : 0;
+
+    $('rGoods').textContent  = rub(goods);
+    $('rFee').textContent    = rub(feeSum);
+    $('rBase').textContent   = rub(base);
+    $('rDays').textContent   = days.toLocaleString('ru-RU') + ' дн. (' + months.toFixed(2).replace('.',',') + ' мес.)';
+    $('rMul').textContent    = '×' + (mkPct/100*months*100).toFixed(2).replace('.',',') + '%';
+    $('rMarkup').textContent = rub(markup);
+    $('rTotal').textContent  = rub(total);
+    $('rMargin').textContent = 'чистая прибыль ' + rub(markup) + '  ·  ' + profitPct.toFixed(1).replace('.',',') + '% к базе';
+  }
+
+  ids.forEach(id => $(id).addEventListener('input', calc));
+  calc();
+</script>
