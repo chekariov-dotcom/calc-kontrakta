@@ -93,6 +93,12 @@
       </div>
 
       <div class="field">
+        <label>Процент годовых инвестора</label>
+        <input id="invest" type="number" min="0" step="any" value="20">
+        <span class="unit">%/год</span>
+      </div>
+
+      <div class="field">
         <label>Наценка в месяц</label>
         <input id="markup" type="number" min="0" step="any" value="4">
         <span class="unit">%/мес</span>
@@ -105,7 +111,9 @@
       <div class="row"><span class="k">Товар + логистика</span><span class="v" id="rGoods">—</span></div>
       <div class="row"><span class="k">Комиссия площадки</span><span class="v" id="rFee">—</span></div>
       <div class="row"><span class="k">Себестоимость (с комиссией)</span><span class="v" id="rBase">—</span></div>
-      <div class="row"><span class="k">Длина сделки</span><span class="v" id="rDays">—</span></div>
+      <div class="row"><span class="k">Срок использования средств</span><span class="v" id="rDays">—</span></div>
+      <div class="row"><span class="k">Процент инвестора</span><span class="v" id="rInvest">—</span></div>
+      <div class="row"><span class="k">Общая себестоимость</span><span class="v" id="rTotalCost">—</span></div>
       <div class="row"><span class="k">Множитель наценки</span><span class="v" id="rMul">—</span></div>
       <div class="row"><span class="k">Сумма наценки</span><span class="v" id="rMarkup">—</span></div>
 
@@ -117,8 +125,11 @@
 
       <p class="hint">
         Комиссия площадки = (товар + логистика) × комиссия&nbsp;% — входит в себестоимость.<br>
-        Наценка = Себестоимость × (наценка&nbsp;%/мес) × месяцев, где месяцев = (поставка + оплата) / 30.<br>
-        Сумма контракта = Себестоимость + Наценка.
+        Срок использования средств = поставка + оплата (деньги в работе с первого дня поставки).<br>
+        Процент инвестора = Себестоимость × (годовых&nbsp;%/год) × (дней / 365) — плата за заёмные средства.<br>
+        Общая себестоимость = Себестоимость + Процент инвестора.<br>
+        Наценка = Общая себестоимость × (наценка&nbsp;%/мес) × месяцев, где месяцев = дней / 30.<br>
+        Сумма контракта = Общая себестоимость + Наценка.
       </p>
     </div>
   </div>
@@ -126,34 +137,39 @@
 
 <script>
   const $ = id => document.getElementById(id);
-  const ids = ['cost','logi','fee','deliv','pay','markup'];
+  const ids = ['cost','logi','fee','deliv','pay','invest','markup'];
   const rub = n => n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ₽';
 
   function calc(){
-    const cost   = +$('cost').value   || 0;
-    const logi   = +$('logi').value   || 0;
-    const feePct = +$('fee').value     || 0;
-    const deliv  = +$('deliv').value  || 0;
-    const pay    = +$('pay').value    || 0;
-    const mkPct  = +$('markup').value || 0;
+    const cost    = +$('cost').value   || 0;
+    const logi    = +$('logi').value   || 0;
+    const feePct  = +$('fee').value     || 0;
+    const deliv   = +$('deliv').value  || 0;
+    const pay     = +$('pay').value    || 0;
+    const invPct  = +$('invest').value || 0;
+    const mkPct   = +$('markup').value || 0;
 
     const goods   = cost + logi;                         // товар + логистика
     const feeSum  = goods * (feePct/100);                // комиссия площадки
     const base    = goods + feeSum;                      // себестоимость с комиссией
-    const days    = deliv + pay;
+    const days    = deliv + pay;                         // срок использования средств (с 1-го дня поставки)
+    const invest  = base * (invPct/100) * (days/365);    // процент инвестора за пользование средствами
+    const totCost = base + invest;                       // общая себестоимость сделки
     const months  = days / 30;
-    const markup  = base * (mkPct/100) * months;         // наценка пропорционально длине сделки
-    const total   = base + markup;
-    const profitPct = base > 0 ? markup / base * 100 : 0;
+    const markup  = totCost * (mkPct/100) * months;      // наценка пропорционально длине сделки
+    const total   = totCost + markup;
+    const profitPct = totCost > 0 ? markup / totCost * 100 : 0;
 
-    $('rGoods').textContent  = rub(goods);
-    $('rFee').textContent    = rub(feeSum);
-    $('rBase').textContent   = rub(base);
-    $('rDays').textContent   = days.toLocaleString('ru-RU') + ' дн. (' + months.toFixed(2).replace('.',',') + ' мес.)';
-    $('rMul').textContent    = '×' + (mkPct/100*months*100).toFixed(2).replace('.',',') + '%';
-    $('rMarkup').textContent = rub(markup);
-    $('rTotal').textContent  = rub(total);
-    $('rMargin').textContent = 'чистая прибыль ' + rub(markup) + '  ·  ' + profitPct.toFixed(1).replace('.',',') + '% к базе';
+    $('rGoods').textContent     = rub(goods);
+    $('rFee').textContent       = rub(feeSum);
+    $('rBase').textContent      = rub(base);
+    $('rDays').textContent      = days.toLocaleString('ru-RU') + ' дн. (' + months.toFixed(2).replace('.',',') + ' мес.)';
+    $('rInvest').textContent    = rub(invest);
+    $('rTotalCost').textContent = rub(totCost);
+    $('rMul').textContent       = '×' + (mkPct/100*months*100).toFixed(2).replace('.',',') + '%';
+    $('rMarkup').textContent    = rub(markup);
+    $('rTotal').textContent     = rub(total);
+    $('rMargin').textContent    = 'чистая прибыль ' + rub(markup) + '  ·  ' + profitPct.toFixed(1).replace('.',',') + '% к базе';
   }
 
   ids.forEach(id => $(id).addEventListener('input', calc));
